@@ -239,6 +239,8 @@ def test_withheld_draft_cannot_be_saved(analytics: Analytics, reports: ReportsRe
         request(call("save_report", title="Draft", entities=[], body_md=wrong.text)),
     )
     agent = Agent(analytics, reports, model, InMemorySaver())
-    assert agent.ask("How much revenue did we make?").outcome == "error"
+    shown = agent.ask("How much revenue did we make?")
+    assert "999,999" not in shown.answer and "could not be verified" in shown.answer
     agent.ask("Save it.")
-    assert not reports.list_reports()
+    db = sqlite3.connect(reports.path)
+    assert all("999,999" not in body for (body,) in db.execute("SELECT body_md FROM reports"))

@@ -115,7 +115,7 @@ class Agent:
                 "Do not add personal fields or group by date. The interface renders the privacy notice."
             )
         turn = State(
-            decision=classification, as_of=self.as_of.isoformat(), revised=False, repair=None,
+            decision=classification, as_of=self.as_of.isoformat(), revised=False, repair=None, corrections=[], final_only=False,
             messages=[SystemMessage(content=prompt), HumanMessage(content=question)],
             search_query=scrub_text(query), examples="",
             pending=[], dispatch=[], deletion=None, evidence="none",

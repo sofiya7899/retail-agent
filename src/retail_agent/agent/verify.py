@@ -12,8 +12,9 @@ from langchain_core.messages import HumanMessage, ToolMessage
 from retail_agent.analysis.claims import evidence
 from retail_agent.semantic.catalog import DIMENSIONS
 
-from .kpi import report_issue
+from .kpi import render_kpis, report_issue
 from .state import State
+from .tables import render_rows, russian
 
 ANALYSIS = {"query_metrics", "analyze_retention", "explain_difference"}
 _ALIAS = re.compile(r"\bCUST-[a-zA-Z0-9]+\b", re.IGNORECASE)
@@ -144,6 +145,34 @@ def private_ranking(state: State) -> str:
     return ""
 
 
+def fallback(state: State) -> str:
+    """When the narrative fails review, show the checked query results rendered by Python."""
+    if state["decision"] not in {"analysis", "report", "not_run"}:
+        return ""
+    question = state["messages"][1].text
+    tables = []
+    for result in facts(state):
+        if not result.get("rows"):
+            continue
+        table = (render_kpis(question, [result]) if result.get("baseline")
+                 else render_rows(question, result))
+        if table:
+            tables.append(table)
+    if not tables:
+        return ""
+    note = ("Текстовое пояснение не прошло проверку, поэтому показаны только проверенные "
+            "результаты запросов." if russian(question) else
+            "The written explanation could not be verified, so only the checked query results "
+            "are shown.")
+    return "\n\n".join([note, *tables[-3:]])
+
+
+def _withhold(state: State, message: str) -> State:
+    if table := fallback(state):
+        return State(answer=table, outcome="answered")
+    return State(answer=message, outcome="error")
+
+
 def verify(state: State, answer: str) -> State:
     if state["evidence"] == "failed":
         # A drill-down can be sparse even when its parent aggregate was publishable.
@@ -159,13 +188,12 @@ def verify(state: State, answer: str) -> State:
                 "population and dates. State which detail is unavailable. Never report it as zero."
             ))
             return State(messages=[*state["messages"], feedback], revised=True)
-        return State(answer="I couldn't verify the data. Please check the filters or try again.",
-                     outcome="error")
+        return _withhold(state, "I couldn't verify the data. Please check the filters or try again.")
     issue = _issue(state, answer)
     if not issue:
         return State(answer=answer, outcome="answered")
     if state["revised"]:
-        return State(answer="I couldn't verify the answer against the available data.", outcome="error")
+        return _withhold(state, "I couldn't verify the answer against the available data.")
     # Ask once for a fresh answer. Never replay the unchecked draft or create a new tool budget.
     feedback = HumanMessage(content=f"Review the original request and answer again. {issue}")
     return State(messages=[*state["messages"], feedback], revised=True)

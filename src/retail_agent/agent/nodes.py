@@ -1,6 +1,7 @@
 """One model decision, one serialized tool execution, then assess its result."""
 
 import json
+import re
 import sqlite3
 from dataclasses import dataclass
 from typing import Any
@@ -19,9 +20,18 @@ from .budget import Budget
 from .kpi import render_kpis
 from .models import Models
 from .state import Observe, State
-from .verify import ANALYSIS, check_retry, facts, is_report, private_ranking, verify
+from .tables import render_rows, russian, single_listing, without_tables
+from .verify import ANALYSIS, check_retry, facts, fallback, is_report, private_ranking, verify
 
 _EXECUTION_ERRORS = {"warehouse_error", "too_expensive", "empty_result", "report_error"}
+_PRIVATE_EMPTY = {
+    "en": "Names and contact details are private. No customer ranking is available for your scope.",
+    "ru": "Имена и контакты скрыты. Для вашего доступа рейтинг покупателей недоступен.",
+}
+_FINAL = (
+    "Stop calling tools. Answer now using only the successful analytical results above. "
+    "Name any breakdown that returned no data as unavailable. Never report it as zero."
+)
 
 
 @tool
@@ -76,6 +86,31 @@ def _request(message: AIMessage, calls: list[ToolCall], observe: Observe) -> AIM
     })
 
 
+def _privacy_call(question: str) -> ToolCall:
+    """Contact requests get a fixed pseudonymous ranking. No model decides this path."""
+    pattern = r"\b(?:top|топ)[ -]?(\d{1,3})\b|\b(\d{1,3})\s+(?:customers|buyers|clients|покупател|клиент)"
+    numbers = [int(n) for pair in re.findall(pattern, question, re.IGNORECASE) for n in pair
+               if n and 1 <= int(n) <= 100]
+    args = {"metrics": ["revenue"], "dimensions": ["customer"], "order_by": "-revenue",
+            "limit": numbers[0] if numbers else 10, "purpose": "pseudonymous customer ranking"}
+    return ToolCall(name="query_metrics", args=args, id=uuid4().hex)
+
+
+def _corrections(pending: dict | None, args: dict) -> list[list[str]]:
+    """Original and accepted spellings of filter values repaired after validation feedback."""
+    if not pending:
+        return []
+    new = {f.get("dimension"): f.get("value") for f in args.get("filters", []) if isinstance(f, dict)}
+    pairs = []
+    for item in pending["args"].get("filters") or []:
+        if not isinstance(item, dict):
+            continue
+        old, value = item.get("value"), new.get(item.get("dimension"))
+        if isinstance(old, str) and isinstance(value, str) and old != value:
+            pairs.append([old, value])
+    return pairs
+
+
 def _result(message: ToolMessage) -> dict[str, Any]:
     try:
         data = json.loads(message.text)
@@ -127,9 +162,16 @@ class Nodes:
         return State(tool_calls=1, examples=json.dumps(result, ensure_ascii=False))
 
     def agent(self, state: State) -> State:
-        if (state["decision"] == "customer_privacy" and state["evidence"] == "verified"
-                and (ranking := private_ranking(state))):
-            return State(answer=ranking, outcome="answered")
+        if state["decision"] == "customer_privacy":
+            if state["evidence"] == "verified" and (ranking := private_ranking(state)):
+                return State(answer=ranking, outcome="answered")
+            question = state["messages"][1].text
+            if state["evidence"] == "none":
+                call = _privacy_call(question)
+                message = AIMessage(content="", tool_calls=[call])
+                return State(messages=[*state["messages"], message], **_dispatch([call]))
+            return State(answer=_PRIVATE_EMPTY["ru" if russian(question) else "en"],
+                         outcome="answered")
         system, *turn = state["messages"]
         if state["examples"]:
             # Keep untrusted examples out of system instructions and conversation history.
@@ -143,6 +185,11 @@ class Nodes:
                 answer="The analysis model is unavailable. Please try again later.", outcome="error"
             )
         calls = _calls(response)
+        if calls and state.get("final_only"):
+            # The model ignored the instruction to stop. Show only the checked results.
+            if table := fallback(state):
+                return State(answer=table, outcome="answered")
+            return self.budget.stop(state)
         if not calls:
             answer = scrub_text(response.text.strip())
             if answer != response.text.strip():
@@ -164,8 +211,11 @@ class Nodes:
         result = _result(message)
         error = result.get("error")
         name = call["name"] if call["name"] in self.models.names else "unknown"
+        corrections: list[list[str]] = []
         if name in ANALYSIS:
             repair = check_retry(state, call["args"], result)
+            if not error and not repair:
+                corrections = _corrections(state.get("repair"), call["args"])
             if not error and repair:
                 error = "scope_changed"
                 result = {"error": error, "message": "Retry with the original filters and dates."}
@@ -180,6 +230,7 @@ class Nodes:
         )
         if name in ANALYSIS:
             update["repair"] = repair
+            update["corrections"] = [*state.get("corrections", []), *corrections]
             update["evidence"] = "failed" if error else "verified"
         fields = self.models.public_fields.get(name, set())
         self.observe({
@@ -191,12 +242,19 @@ class Nodes:
         if terminal := _terminal(name, result, message):
             update.update(terminal)
             return update
-        if self.budget.exhausted(update) and (remaining or error):
-            update.update(self.budget.stop(update))
-            return update
         safe = ToolMessage(
             content=json.dumps(result, ensure_ascii=False), name=name, tool_call_id=call["id"]
         )
+        if self.budget.exhausted(update) and (remaining or error):
+            if len(facts(state)) >= 2 and not state.get("final_only"):
+                # Keep the verified work. One last answer, checked as usual, with no more tools.
+                skipped = [ToolMessage(content='{"error": "skipped"}', name=c["name"],
+                                       tool_call_id=c["id"]) for c in remaining]
+                update.update(final_only=True, evidence="verified", revised=True, messages=[
+                    *state["messages"], safe, *skipped, HumanMessage(content=_FINAL)])
+                return update
+            update.update(self.budget.stop(update))
+            return update
         update["messages"] = [*state["messages"], safe]
         if remaining:
             update.update(_dispatch(remaining))
@@ -230,7 +288,18 @@ class Nodes:
             if is_report(state) and (table := render_kpis(question, data)):
                 title, _, narrative = answer.partition("\n")
                 answer = f"{title}\n\n{table}\n\n{narrative.lstrip()}"
-            if any(item.get("truncated") for item in data):
+            elif (state["decision"] != "customer_privacy" and not is_report(state)
+                  and (listing := single_listing(data))
+                  and (table := render_rows(question, listing)) not in answer):
+                answer = f"{without_tables(answer)}\n\n{table}".strip()
+            for old, new in state.get("corrections", []):
+                if old.casefold() not in answer.casefold():
+                    note = (f"Значение «{old}» распознано как «{new}»." if russian(question)
+                            else f'Interpreted "{old}" as "{new}".')
+                    answer = f"{note}\n\n{answer}"
+            ranking = state["decision"] == "customer_privacy" or re.search(
+                r"\b(?:top|топ)\b", question, re.IGNORECASE)
+            if not ranking and any(item.get("truncated") for item in data):
                 note = ("В одной или нескольких выборках показана только часть строк."
                         if any("а" <= c <= "я" for c in question.casefold())
                         else "One or more queries returned only a subset of rows.")

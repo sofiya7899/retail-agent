@@ -33,6 +33,8 @@ class State(TypedDict, total=False):
     as_of: str
     revised: bool
     repair: dict[str, Any] | None
+    corrections: list[list[str]]
+    final_only: bool
     evidence: Literal["none", "failed", "verified"]
     failures: int
     answer: str

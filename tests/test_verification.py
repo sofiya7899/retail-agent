@@ -43,18 +43,21 @@ def test_repeated_hallucination_is_withheld(
     assert result.outcome == "error" and number not in result.answer and len(model.inputs) == 2
 
 
-def test_customer_privacy_is_not_a_catalog_gap(analytics: Analytics, tmp_path: Path) -> None:
-    args = {"dimensions": ["customer"], "metrics": ["revenue"], "limit": 1}
-    alias = analytics.execute("query_metrics", args)["rows"][0]["customer"]
-    model = Scripted(
-        request(call("capability_gap", missing="No phone numbers.", alternative="Try orders.")),
-        request(call("query_metrics", **args)),
-        AIMessage(content=f"Example Person corresponds to {alias}"),
-    )
-    result = agent(analytics, tmp_path, model, "customer_privacy").ask("Phone numbers of buyers?")
-    assert result.outcome == "answered" and alias in result.answer
-    assert "Example Person" not in result.answer and "$" in result.answer
-    assert len(model.inputs) == 2
+@pytest.mark.parametrize(("question", "count"), [
+    ("Phone numbers of buyers?", 10), ("Show emails of the top 3 customers", 3),
+    ("Покажи email покупателей с самыми большими расходами.", 10),
+])
+def test_contact_request_gets_a_ranking_without_the_model(
+    exec_analytics: Analytics, tmp_path: Path, question: str, count: int,
+) -> None:
+    args = {"dimensions": ["customer"], "metrics": ["revenue"], "order_by": "-revenue", "limit": count}
+    aliases = [r["customer"] for r in exec_analytics.execute("query_metrics", args)["rows"]]
+    model = Scripted()  # Any model call would raise StopIteration.
+    result = agent(exec_analytics, tmp_path, model, "customer_privacy").ask(question)
+    assert result.outcome == "answered" and result.tool_calls == 1 and not model.inputs
+    shown = [line.split()[1] for line in result.answer.splitlines() if line.startswith("- CUST-")]
+    assert shown == aliases
+    assert "$" in result.answer
 
 
 @pytest.mark.parametrize("recheck", [True, False])
@@ -73,9 +76,10 @@ def test_sparse_drill_requires_successful_recheck(
     model = Scripted(*steps)
     result = agent(analytics, tmp_path, model).ask("Report revenue for California.")
     assert model.results()[1]["error"] == "empty_result"
-    assert result.outcome == ("answered" if recheck else "error")
-    assert result.tool_calls == (3 if recheck else 2)
-    assert ("6,610" in result.answer) is recheck
+    assert result.outcome == "answered" and result.tool_calls == (3 if recheck else 2)
+    # Without a recheck only the Python-rendered verified total is shown, not the draft.
+    assert ("Daily detail unavailable" in result.answer) is recheck
+    assert ("could not be verified" in result.answer) is not recheck
 
 
 @pytest.mark.parametrize("change", ["drop", "replace", "period"])
@@ -99,18 +103,19 @@ CORRECT_Q1 = "# Q1 2026\nRevenue fell by $168.\n## Action items\n- Test bundles 
 
 
 @pytest.mark.parametrize("decision", ["analysis", "report"])
-@pytest.mark.parametrize(("revision", "outcome"), [(WRONG_Q1, "error"), (CORRECT_Q1, "answered")])
+@pytest.mark.parametrize("revision", [WRONG_Q1, CORRECT_Q1])
 def test_verify_report_and_render_the_comparison(
-    exec_analytics: Analytics, tmp_path: Path, decision: str, revision: str, outcome: str,
+    exec_analytics: Analytics, tmp_path: Path, decision: str, revision: str,
 ) -> None:
     plan = request(call("query_metrics", metrics=["revenue", "orders"], compare_to="previous_period",
                         time_range={"preset": "custom", "start": "2026-01-01", "end": "2026-03-31"}))
     model = Scripted(plan, AIMessage(content=WRONG_Q1), AIMessage(content=revision))
     app = agent(exec_analytics, tmp_path, model, decision)
     response = app.ask("Create a report for Q1 including insights and action items for Q2.")
-    assert response.outcome == outcome
-    row = "| Revenue | $4,620.00 | $4,788.00 | -$168.00 | -3.51% |"
-    assert (row in response.answer) == (outcome == "answered")
+    # A rejected narrative falls back to the checked KPI table. The wrong claim never shows.
+    assert response.outcome == "answered" and "| Revenue | $4,620.00 |" in response.answer
+    assert "No action items" not in response.answer
+    assert ("could not be verified" in response.answer) is (revision == WRONG_Q1)
 
 
 @pytest.mark.parametrize("keep_window", [False, True])
@@ -148,7 +153,9 @@ def test_swapped_state_totals_are_withheld(
                         dimensions=["customer_state"], time_range={"preset": "last_month"}))
     model = Scripted(plan, AIMessage(content=line), AIMessage(content=line))
     result = agent(exec_analytics, tmp_path, model).ask("November revenue by state?")
-    assert result.outcome == "error" and "938" not in result.answer
+    assert result.outcome == "answered" and line not in result.answer
+    assert "could not be verified" in result.answer
+    assert "| Texas | $938.00 | 14 |" in result.answer
 
 
 def test_final_draft_after_a_misspelling_triggers_a_recheck(analytics: Analytics, tmp_path: Path) -> None:
