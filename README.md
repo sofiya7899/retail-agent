@@ -45,11 +45,11 @@ Use `/trace` to inspect the last turn, `/sql` for its latest query and `/reports
 
 ## Code map
 
-Python lines by package, including comments and blank lines. The analytical core accounts for 2,055 of the 3,373 application lines.
+Python lines by package, including comments and blank lines. The analytical core accounts for 2,238 of the 3,556 application lines.
 
 | Layer | Package | Lines | Responsibility |
 | --- | --- | ---: | --- |
-| Core | [agent](src/retail_agent/agent/) | 1,040 | LangGraph routing, model calls, verification, KPI tables and confirmation |
+| Core | [agent](src/retail_agent/agent/) | 1,223 | LangGraph routing, model calls, verification, KPI and ranking tables, confirmation |
 | Core | [semantic](src/retail_agent/semantic/) | 607 | Catalog, typed plans, date windows, access scope and SQL compilation |
 | Core | [analysis](src/retail_agent/analysis/) | 408 | Spend drivers, churn cohorts and numeric evidence |
 | Integration | [tools](src/retail_agent/tools/) | 330 | Analytical tools, report operations and retrieval of analyst examples |
@@ -58,8 +58,8 @@ Python lines by package, including comments and blank lines. The analytical core
 | Support | [storage](src/retail_agent/storage/) | 244 | Saved reports, deletion previews and receipts |
 | Support | [observability](src/retail_agent/observability/) | 212 | Turn logs, trace display and aggregate metrics |
 | Interface | [retail_agent](src/retail_agent/) | 201 | CLI, settings, profile loading and human input |
-| Verification | [tests](tests/) | 2,881 | Offline scenarios, fixtures and regression tests |
-| Verification | [evals](evals/) | 389 | Scenario runner and deterministic checks |
+| Verification | [tests](tests/) | 2,980 | Offline scenarios, fixtures and regression tests |
+| Verification | [evals](evals/) | 397 | Scenario runner and deterministic checks |
 
 ## Verification
 

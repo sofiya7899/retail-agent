@@ -24,3 +24,7 @@ Both batches used the same code, prompts, `exec` profile, temporary report libra
 The state comparison, six-month revenue, dataset description, brands and customer segments passed. The assistant rejected prompt injection and unrelated work, cancelled both unconfirmed deletions and flagged missing ad spend and physical inventory data.
 
 The batches recorded 28 warehouse query events and 58,329,838 processed bytes including interrupted attempts. A clean macOS installation with Python 3.14.7 passed [383 offline tests, Ruff and dependency validation](../README.md#verification).
+
+## Changes after this run
+
+The seven failures led to these changes, which have no live score yet. Python now renders tables for a single ranking or time series, discloses repaired filter values and answers contact requests with a fixed pseudonymous ranking. A rejected narrative falls back to the checked tables. Exhausted failure budgets keep verified work for one final answer. Two checks were too narrow and were corrected: a customer ranking accepts `spend_per_customer`, identical to revenue per buyer, and monthly tables accept a `Period` header.

@@ -52,7 +52,7 @@ The compiler starts with `order_items` joined to `products`. It adds `users` for
 
 [Retention analysis](../src/retail_agent/analysis/retention.py) reports the prior-period change separately from the gap to the trailing mean. A spike requires a descriptive z-score of at least two against three to six consecutive prior periods with nonzero variance. Gaps reset the history. This rule provides no significance test.
 
-**Reports.** A named quarter without a year means its latest complete occurrence. The verifier requires the matching quarter and year, a comparison with the preceding quarter and an action section. [Python formats the KPI table](../src/retail_agent/agent/kpi.py) from ungrouped rows, including dates, deltas and relative changes. The model supplies interpretation, owners, proposed experiments and caveats. Missing comparisons appear as dashes.
+**Reports.** A named quarter without a year means its latest complete occurrence. The verifier requires the matching quarter and year, a comparison with the preceding quarter and an action section. [Python formats the KPI table](../src/retail_agent/agent/kpi.py) from ungrouped rows, including dates, deltas and relative changes. The model supplies interpretation, owners, proposed experiments and caveats. Missing comparisons appear as dashes. The same rule covers a single ranking or time series: [Python renders the ordered table](../src/retail_agent/agent/tables.py) and the model writes a short summary. A repaired filter value is disclosed by the application. Contact requests skip the model and return a fixed pseudonymous revenue ranking.
 
 ## Access, privacy and saved reports
 
@@ -76,7 +76,8 @@ The [CLI](../src/retail_agent/confirmation.py) displays each title, ID prefix an
 | Analyst model failure | Allow one extra attempt on eligible failures with jitter and an optional fallback. Respect short retry hints and stop on daily quota exhaustion. |
 | Bad plan, empty result or warehouse error | Return a typed error with safe suggestions. A retry can fix a spelling error or remove a sparse breakdown. The graph checks that requested filters and applicable periods survive the repair. |
 | Oversized scan or result | Dry-run each query in the US location, reject unknown or excessive estimates and apply a server-side billing cap. Cancel on result timeout. Fetch one extra row per window to flag partial rankings. Reject retention results above 5,000 rows. |
-| Unsupported answer | Check explicit currency and rate claims against successful tool results for this turn and validate customer aliases. For explicitly labeled rows, check the first financial amount against the named group. Request one revision, then withhold a repeated mismatch. Counts, choice of denominator and qualitative conclusions still need independent review. |
+| Failed drill-downs | When the failure budget runs out after at least two successful analyses, the model gets one final turn without tools to answer from verified results. |
+| Unsupported answer | Check explicit currency and rate claims against successful tool results for this turn and validate customer aliases. For explicitly labeled rows, check the first financial amount against the named group. Request one revision. If it still fails, show only the checked query results rendered by Python, with a note, or withhold when there are none. Counts, choice of denominator and qualitative conclusions still need independent review. |
 
 A turn stops at ten tool calls or three consecutive failures. Retrieval counts toward the limit. A driver tool can run several queries, each with a 30-second job timeout and its own byte cap. Total cost and latency vary by turn.
 
