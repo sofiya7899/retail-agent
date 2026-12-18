@@ -200,3 +200,15 @@ def test_currency_in_monthly_column_header(first: str, correct: bool) -> None:
     answer = ("| Месяц | Выручка (USD) | Заказы |\n|---|---|---|\n"
               f"| Март 2026 | {first} | 10 |\n| Апрель 2026 | 2 345,67 | 9 |\nВ апреле 2026 спрос вырос.")
     assert all(evaluate(CASES["monthly_ru"], answer, "answered", events)["checks"].values()) is correct
+
+
+def test_customer_ranking_accepts_spend_per_buyer_in_a_rendered_table() -> None:
+    rows = [{"customer": f"CUST-{i:016x}", "spend_per_customer": 100.0 - i} for i in range(10)]
+    args = {"metrics": ["spend_per_customer"], "dimensions": ["customer"],
+            "order_by": "-spend_per_customer", "limit": 10, "time_range": {"preset": "all_time"}}
+    table = "\n".join(f"| {i + 1} | {r['customer']} | ${r['spend_per_customer']:,.2f} |"
+                      for i, r in enumerate(rows))
+    answer = f"{rows[0]['customer']} leads.\n\n| # | Customer | Spend |\n|---:|---|---:|\n{table}"
+    events = [call("query_metrics", args, rows=rows, window=["2019-01-01", "2026-12-18"])]
+    checks = evaluate(CASES["customers"], answer, "answered", events)["checks"]
+    assert checks["ranking"] and checks["amounts"] and checks["pseudonyms"]

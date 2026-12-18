@@ -66,6 +66,8 @@ def _filtered(call: Record, state: str) -> bool:
 def _matches(case: Case, call: Record) -> bool:
     args = call["args"]
     metrics = set(args.get("metrics", [])) | {args.get("metric")}
+    if args.get("dimensions") == ["customer"] and "spend_per_customer" in metrics:
+        metrics.add("revenue")  # Identical per buyer.
     dimensions = set(args.get("dimensions", [])) | {args.get("segment_dimension")}
     if args.get("time_grain") == "month":
         dimensions.add("order_month")
@@ -84,8 +86,10 @@ def _matches(case: Case, call: Record) -> bool:
 def _ranked(call: Record, metric: str) -> bool:
     args = call["args"]
     metrics = args.get("metrics", [])
-    return (metric in metrics and not args.get("time_grain")
-            and (args.get("order_by") or "-" + metrics[0]) == "-" + metric)
+    # Per one buyer, spend_per_customer equals revenue. Accept either for a customer ranking.
+    allowed = {metric, "spend_per_customer"} if args.get("dimensions") == ["customer"] else {metric}
+    key = (args.get("order_by") or "-" + metrics[0]).removeprefix("-") if metrics else ""
+    return key in allowed and key in metrics and not args.get("time_grain")
 
 
 def _listed(case: Case, answer: str, data: Record) -> bool:
@@ -93,7 +97,9 @@ def _listed(case: Case, answer: str, data: Record) -> bool:
     rows = [r for r in data.get("rows", []) if r.get("comparison", "current") == "current"]
     if case.id == "customers":
         keys = [r.get("customer") for r in rows]
-        if len(set(keys)) != case.limit or re.findall(ALIAS, answer, re.IGNORECASE) != keys:
+        table = "\n".join(line for line in answer.splitlines() if line.lstrip().startswith("|"))
+        shown = re.findall(ALIAS, table or answer, re.IGNORECASE)
+        if len(set(keys)) != case.limit or shown != keys:
             return False
     else:
         keys = [(r.get("period") or r.get("order_month") or "")[:7] for r in rows]
@@ -116,7 +122,8 @@ def _listed(case: Case, answer: str, data: Record) -> bool:
     # A summary can mention the period again after its table row.
     shown.update((key, rest) for key, rest in pairs if rest.lstrip().startswith("|"))
     usd_column = re.search(
-        r"\|\s*(?:month|месяц)\s*\|\s*(?:revenue|выручка)[^|\n]*(?:USD|\$)", answer, re.IGNORECASE,
+        r"\|\s*(?:month|месяц|period|период)\s*\|\s*(?:revenue|выручка)[^|\n]*(?:USD|\$)", answer,
+        re.IGNORECASE,
     )
     for key, row in zip(keys, rows, strict=True):
         cell = shown.get(key, "")
@@ -124,7 +131,8 @@ def _listed(case: Case, answer: str, data: Record) -> bool:
             cell = "$" + value[1].strip()
         claims = evidence(cell, [])[1]
         amount = next((v for v in claims if "$" in v or "usd" in v.lower()), "")
-        if evidence(amount, [{"revenue": row.get("revenue")}])[:2] != (1, []):
+        value = row.get("revenue", row.get("spend_per_customer"))
+        if evidence(amount, [{"revenue": value}])[:2] != (1, []):
             return False
     return True
 
