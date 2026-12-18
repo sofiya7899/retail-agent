@@ -63,7 +63,7 @@ def check_retry(state: State, args: dict, result: dict) -> dict | None:
 
 
 def facts(state: State) -> list[dict[str, Any]]:
-    results = []
+    results = list(state.get("seeded") or [])
     for msg in state["messages"]:
         if isinstance(msg, ToolMessage) and msg.name in ANALYSIS:
             value = json.loads(msg.text)
@@ -150,8 +150,15 @@ def fallback(state: State) -> str:
     if state["decision"] not in {"analysis", "report", "not_run"}:
         return ""
     question = state["messages"][1].text
-    tables = []
-    for result in facts(state):
+    results = facts(state)
+    if is_report(state):
+        # A report shows only the requested quarter's comparison, never another period.
+        kpis = render_kpis(question, results)
+        results = []
+        tables = [kpis] if kpis else []
+    else:
+        tables = []
+    for result in results:
         if not result.get("rows"):
             continue
         table = (render_kpis(question, [result]) if result.get("baseline")

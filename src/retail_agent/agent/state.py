@@ -35,6 +35,7 @@ class State(TypedDict, total=False):
     repair: dict[str, Any] | None
     corrections: list[list[str]]
     final_only: bool
+    seeded: list[dict[str, Any]]
     evidence: Literal["none", "failed", "verified"]
     failures: int
     answer: str

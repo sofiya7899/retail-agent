@@ -46,7 +46,7 @@ def _value(metric: str, amount: float | None, *, delta: bool = False) -> str:
 def render_kpis(question: str, results: list[dict]) -> str:
     """Use the first overall comparison. Never infer zero for a suppressed window."""
     cutoff = next((r["as_of"] for r in results if r.get("as_of")), None)
-    data = _totals(results, _quarter(question, date.fromisoformat(cutoff)) if cutoff else None)
+    data = _totals(results, quarter_window(question, date.fromisoformat(cutoff)) if cutoff else None)
     if not data:
         return ""
     rows = {r["comparison"]: r for r in data["rows"]}
@@ -75,7 +75,7 @@ def render_kpis(question: str, results: list[dict]) -> str:
     return "\n".join(lines)
 
 
-def _quarter(question: str, as_of: date) -> tuple[list[str], list[str]] | None:
+def quarter_window(question: str, as_of: date) -> tuple[list[str], list[str]] | None:
     period = re.split(r"\b(?:action items|actions|план действий)\b", question, flags=re.IGNORECASE)[0]
     quarter = re.search(r"\b(?:Q([1-4])|([1-4])(?:-й)?\s+квартал\w*)\b", period, re.IGNORECASE)
     if not quarter:
@@ -110,7 +110,7 @@ def _swapped_revenue(answer: str, data: dict) -> bool:
 
 def report_issue(question: str, answer: str, results: list[dict], as_of: date) -> str:
     """Return one actionable correction for an explicitly requested analytical report."""
-    quarter = _quarter(question, as_of)
+    quarter = quarter_window(question, as_of)
     data = _totals(results, quarter)
     if quarter and not data:
         return f"Run ungrouped query_metrics for {quarter[0]} with compare_to=previous_period."

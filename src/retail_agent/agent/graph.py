@@ -72,7 +72,10 @@ class Agent:
             search, *replace(analytics, observe=emit).tools(), *report_tools(reports),
             capability_gap, refuse_request,
         ]
-        nodes = Nodes(Models(model, fallback, tools, emit), reports, budget or Budget(), emit, search)
+        kpis = next(t for t in tools if t.name == "query_metrics")
+        nodes = Nodes(
+            Models(model, fallback, tools, emit), reports, budget or Budget(), emit, search, kpis
+        )
         workflow = StateGraph(State)
         workflow.add_node("retrieve", nodes.retrieve)
         workflow.add_node("agent", nodes.agent)
@@ -115,7 +118,7 @@ class Agent:
                 "Do not add personal fields or group by date. The interface renders the privacy notice."
             )
         turn = State(
-            decision=classification, as_of=self.as_of.isoformat(), revised=False, repair=None, corrections=[], final_only=False,
+            decision=classification, as_of=self.as_of.isoformat(), revised=False, repair=None, corrections=[], final_only=False, seeded=[],
             messages=[SystemMessage(content=prompt), HumanMessage(content=question)],
             search_query=scrub_text(query), examples="",
             pending=[], dispatch=[], deletion=None, evidence="none",

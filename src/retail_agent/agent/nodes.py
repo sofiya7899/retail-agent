@@ -4,6 +4,7 @@ import json
 import re
 import sqlite3
 from dataclasses import dataclass
+from datetime import date
 from typing import Any
 from uuid import uuid4
 
@@ -17,7 +18,7 @@ from retail_agent.safety.scrub import scrub_payload, scrub_text
 from retail_agent.storage.reports_repo import DeletionPlan, ReportsRepo, StaleSelection
 
 from .budget import Budget
-from .kpi import render_kpis
+from .kpi import quarter_window, render_kpis
 from .models import Models
 from .state import Observe, State
 from .tables import render_rows, russian, single_listing, without_tables
@@ -150,6 +151,7 @@ class Nodes:
     budget: Budget
     observe: Observe
     search: BaseTool
+    kpis: BaseTool
 
     def retrieve(self, state: State) -> State:
         # Start-only node. Count the lookup against the same budget as model-requested tools.
@@ -172,6 +174,8 @@ class Nodes:
                 return State(messages=[*state["messages"], message], **_dispatch([call]))
             return State(answer=_PRIVATE_EMPTY["ru" if russian(question) else "en"],
                          outcome="answered")
+        if seed := self._seed_report(state):
+            return seed
         system, *turn = state["messages"]
         if state["examples"]:
             # Keep untrusted examples out of system instructions and conversation history.
@@ -204,6 +208,32 @@ class Nodes:
         response = _request(response, calls, self.observe)
         return State(messages=[*state["messages"], response], **_dispatch(response.tool_calls))
 
+    def _seed_report(self, state: State) -> State | None:
+        """For a named-quarter report Python runs the KPI comparison before the model plans."""
+        if state["evidence"] != "none" or state.get("seeded") or not is_report(state):
+            return None
+        window = quarter_window(state["messages"][1].text, date.fromisoformat(state["as_of"]))
+        if not window:
+            return None
+        args = {"metrics": ["revenue", "orders", "customers", "aov", "return_rate"],
+                "time_range": {"preset": "custom", "start": window[0][0], "end": window[0][1]},
+                "compare_to": "previous_period", "purpose": "requested quarter KPIs"}
+        result = self.kpis.invoke(args)
+        result = json.loads(result) if isinstance(result, str) else result
+        self.observe({
+            "kind": "tool", "tool": "query_metrics", "attempt": state["tool_calls"] + 1,
+            "error": result.get("error"), "args": args, "validation": "ok", "result": result,
+        })
+        if result.get("error"):
+            return None
+        note = HumanMessage(content=(
+            "The application already ran query_metrics for the requested quarter versus the "
+            "preceding quarter and will insert the KPI table. Do not repeat this query. Use these "
+            f"checked results and add only segment or monthly evidence: {json.dumps(result)}"
+        ))
+        return State(seeded=[result], tool_calls=state["tool_calls"] + 1, evidence="verified",
+                     messages=[*state["messages"], note])
+
     def review(self, state: State) -> State:
         call, *remaining = state["pending"]
         message = state["dispatch"][0]
@@ -219,6 +249,11 @@ class Nodes:
             if not error and repair:
                 error = "scope_changed"
                 result = {"error": error, "message": "Retry with the original filters and dates."}
+        if name == "capability_gap" and not error and facts(state):
+            # The data answered part of the question. Report it instead of ending the turn.
+            result = {"error": "invalid_arguments",
+                      "message": "An analysis already succeeded. Answer from its results."}
+            error = result["error"]
         if name == "capability_gap" and not error and state["decision"] == "customer_privacy":
             result = {"error": "invalid_arguments",
                       "message": "Use a pseudonymous revenue ranking instead of a catalog gap."}
