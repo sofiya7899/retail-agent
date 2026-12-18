@@ -30,3 +30,10 @@ def test_explicit_signs_and_foreign_currency_cannot_borrow_usd_values() -> None:
 def test_direct_growth_and_decline_claims_respect_the_delta() -> None:
     assert evidence("Revenue grew by $168 (3.51%).", [{"revenue": {"delta": -168}}])[1][0] == "$168"
     assert evidence("Revenue fell by $168.", [{"revenue": {"delta": 168}}])[1] == ["$168"]
+
+
+def test_numbers_inside_returned_labels_are_not_claims() -> None:
+    rows = [{"product": "Paul Fredrick 100% Wool Suit", "revenue": 4186.0}]
+    answer = "| 1 | Paul Fredrick 100% Wool Suit | $4,186.00 |"
+    assert evidence(answer, [{"rows": rows}])[1] == []
+    assert evidence("Paul Fredrick grew 100%.", [{"rows": rows}])[1] == ["100%"]

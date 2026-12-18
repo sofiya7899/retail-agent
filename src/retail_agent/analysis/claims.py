@@ -71,6 +71,11 @@ def evidence(answer: str, results: list[dict]) -> tuple[int, list[str], list[tup
     """Recognize explicit units and reject direct contradictions about the direction of change."""
     facts = [fact for result in results if not result.get("error") for fact in _facts(result)]
     text = re.sub(r"(?m)^[ \t]*-[ \t]+", "", answer.replace("**", ""))
+    # Returned labels such as "100% Wool Suit" or "Jacket 2013" are names, not claims.
+    labels = {value for result in results for row in result.get("rows", []) if isinstance(row, dict)
+              for value in row.values() if isinstance(value, str) and re.search(r"\d", value)}
+    for label in sorted(labels, key=len, reverse=True):
+        text = text.replace(label.replace("**", ""), " ")
     claims = [m for m in _NUMBER.finditer(text)
               if m["prefix"] or m["suffix"] or m["rate"]]
     return len(claims), [m.group() for m in claims if not _matches(m, facts)], facts
