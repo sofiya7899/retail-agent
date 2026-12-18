@@ -1,0 +1,26 @@
+question: Why did our churn rate spike last month?
+alternatives:
+  - Explain the sudden increase in customer attrition.
+  - Почему в прошлом месяце резко вырос отток покупателей?
+plans:
+  - purpose: Check the churn spike against prior monthly rates and the opening population at risk.
+    grain: month
+    time_range: {preset: last_12_months}
+    inactivity_days: 90
+  - purpose: Rank traffic sources by contribution to the change in overall churn.
+    grain: month
+    time_range: {preset: last_12_months}
+    inactivity_days: 90
+    segment_by: traffic_source
+  - purpose: Inspect the largest contributor's own retention history and cohort size.
+    grain: month
+    time_range: {preset: last_12_months}
+    inactivity_days: 90
+    filters:
+      - {dimension: traffic_source, value: Search}
+analyst_report: |
+  The latest complete month cleared the descriptive spike threshold.
+  Search accounted for the largest increase in percentage points, but it
+  also had the largest opening cohort. Its own rate remained inside its recent
+  range. Investigate the shift in who was at risk before attributing the
+  increase to an acquisition campaign.

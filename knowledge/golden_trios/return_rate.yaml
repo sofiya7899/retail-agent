@@ -1,0 +1,21 @@
+question: Which departments had the highest return rate and how did it change last quarter?
+alternatives:
+  - Where is the share of returned items rising?
+  - В каких отделах растёт доля возвратов?
+plans:
+  - purpose: Establish the overall returned fraction of all matching items.
+    metrics: [return_rate, cancel_rate, revenue]
+    time_range: {preset: last_quarter}
+    compare_to: previous_period
+  - purpose: Rank departments by item return rates and compare matched departments.
+    metrics: [return_rate, cancel_rate, revenue, items_sold]
+    dimensions: [product_department]
+    time_range: {preset: last_quarter}
+    compare_to: previous_period
+    order_by: -return_rate
+analyst_report: |
+  The department with the highest return rate improved, even as the
+  overall rate rose. Investigate the department whose rate deteriorated
+  before prioritizing the current leader. Sold units exclude returned
+  and cancelled items, so they cannot serve as the return denominator.
+  The newest orders have had less time to come back.

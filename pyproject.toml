@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "retail-agent"
+version = "0.1.0"
+description = "A conversational analytics assistant for theLook retail data"
+requires-python = ">=3.12"
+dependencies = [
+    "langgraph>=1.0,<2",
+    "langgraph-checkpoint-sqlite>=3",
+    "langchain-google-genai>=4,<5",
+    "google-cloud-bigquery>=3.25,<4",
+    "pydantic>=2.10,<3",
+    "pydantic-settings>=2.7,<3",
+    "typer>=0.16,<1",
+    "rich>=13",
+    "pyyaml>=6,<7",
+    "rank-bm25>=0.2.2,<1",
+]
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.11", "sqlglot==30.41.0"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+markers = ["live: requires credentials and a connection to external services"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+include = ["src/**/*.py", "tests/**/*.py", "evals/**/*.py", "pyproject.toml"]

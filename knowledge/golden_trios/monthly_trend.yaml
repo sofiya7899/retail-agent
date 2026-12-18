@@ -1,0 +1,23 @@
+question: What is the monthly revenue trend over the past year?
+alternatives:
+  - Show monthly sales over the last six months.
+  - Как менялась выручка по месяцам?
+plans:
+  - purpose: Inspect sales, order volume and average order value by complete month.
+    metrics: [revenue, orders, aov]
+    time_range: {preset: last_12_months}
+    time_grain: month
+    order_by: period
+  - purpose: Measure the latest month against the immediately preceding month.
+    metrics: [revenue, orders, aov]
+    time_range: {preset: last_month}
+    compare_to: previous_period
+  - purpose: Check the same calendar month a year earlier for possible seasonality.
+    metrics: [revenue, orders, aov]
+    time_range: {preset: last_month}
+    compare_to: same_period_last_year
+analyst_report: |
+  Revenue fell from the prior month but remained above the same month
+  last year. The recent drop coincided with fewer orders while basket
+  value held steady. Do not extrapolate the decline from a single month.
+  An absent month is a gap in coverage until verified.

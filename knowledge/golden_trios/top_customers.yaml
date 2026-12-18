@@ -1,0 +1,20 @@
+question: Who were our top customers by total spend last year?
+alternatives:
+  - Rank our highest spending clients.
+  - Кто наши лучшие покупатели по сумме покупок?
+plans:
+  - purpose: Rank customers by total revenue using only pseudonyms.
+    metrics: [revenue, orders, aov]
+    dimensions: [customer]
+    time_range: {preset: last_year}
+    order_by: -revenue
+    limit: 10
+  - purpose: Benchmark purchase frequency and order value against all buyers in this window.
+    metrics: [orders_per_customer, aov, customers]
+    time_range: {preset: last_year}
+analyst_report: |
+  The top spender placed more orders than the average buyer despite a
+  smaller average basket. Another leading customer relied on fewer,
+  larger purchases. The ranking reflects realized spend in the selected
+  period. It says little about lifetime value. Keep the table limited
+  to returned pseudonyms and purchase metrics.

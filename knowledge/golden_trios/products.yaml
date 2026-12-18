@@ -1,0 +1,29 @@
+question: Compare product X vs product Y. Why do the products perform differently?
+alternatives:
+  - Compare the best-selling products by units and explain their revenue difference.
+  - Почему выручка двух самых продаваемых товаров отличается?
+plans:
+  - purpose: Check revenue, units and buyers for both products in the same window.
+    metrics: [revenue, items_sold, customers, orders, avg_item_price]
+    dimensions: [product]
+    filters:
+      - {dimension: product, op: in, value: [Product X, Product Y]}
+    time_range: {preset: last_year}
+  - purpose: Separate customer reach, frequency, basket size and price effects on revenue.
+    metric: revenue
+    segment_dimension: product
+    segment_a: Product X
+    segment_b: Product Y
+    period_a: {preset: last_year}
+  - purpose: Check whether the larger buyer base appears across acquisition channels.
+    metrics: [customers, revenue, avg_item_price]
+    dimensions: [product, traffic_source]
+    filters:
+      - {dimension: product, op: in, value: [Product X, Product Y]}
+    time_range: {preset: last_year}
+analyst_report: |
+  Product X generated more revenue despite its lower realized price.
+  Buyer reach contributed the most to the gap, especially among search
+  acquisitions. Review placement along that path. Sales records alone
+  cannot establish whether the difference came from exposure or conversion.
+  If either product is missing, verify its catalog label before comparing.

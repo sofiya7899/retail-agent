@@ -1,0 +1,46 @@
+question: Create a report for the last completed quarter including insights and action items for next quarter.
+alternatives:
+  - Prepare a quarterly performance review and recommendations for Q2.
+  - Составь отчёт за первый квартал и план действий на второй.
+plans:
+  - purpose: Compare quarter KPIs with the previous quarter using matched metric definitions.
+    metrics: [revenue, orders, customers, aov, gross_margin, margin_pct, return_rate]
+    time_range: {preset: last_quarter}
+    compare_to: previous_period
+  - purpose: Check which departments contributed to sales growth or margin pressure.
+    metrics: [revenue, orders, margin_pct, return_rate]
+    dimensions: [product_department]
+    time_range: {preset: last_quarter}
+    compare_to: previous_period
+  - purpose: Trace the monthly pattern within the quarter before proposing next-quarter actions.
+    metrics: [revenue, orders, aov, return_rate]
+    time_grain: month
+    time_range: {preset: last_quarter}
+analyst_report: |
+  Quarterly performance | As of {cutoff} | {authorized scope}
+
+  Executive summary
+  - Orders grew faster than sales.
+  - Margin pressure concentrated in one department.
+  - Test basket-building offers while monitoring returns.
+
+  KPI | Quarter | Previous quarter | Change
+  --- | --- | --- | ---
+  Revenue (USD) | {current revenue} | {prior revenue} | {revenue delta}
+  Orders | {current orders} | {prior orders} | {order delta}
+  AOV (USD) | {current AOV} | {prior AOV} | {AOV delta}
+
+  Insights
+  - The {order change} outweighed the {AOV decline}, lifting revenue.
+  - {Department} had the steepest margin decline, from {prior} to {current}.
+  - Returns rose from {opening rate} to {closing rate} during the quarter.
+
+  Next quarter
+  - Merchandising should test bundles to lift AOV against a randomized holdout.
+    Compare margin per order before expanding the offer.
+  - Operations should test sizing guidance to reduce returns. Compare mature
+    item return rates for eligible products with and without guidance.
+
+  Caveats
+  Recent orders have had less time to return. Holiday demand can distort
+  sequential comparisons.

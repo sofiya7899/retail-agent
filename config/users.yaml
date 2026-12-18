@@ -1,0 +1,6 @@
+alice:
+  categories: [Jeans]
+bob:
+  categories: [Shorts]
+exec:
+  categories: ["*"]

@@ -1,0 +1,22 @@
+question: What are the names of our top brands?
+alternatives:
+  - List the top selling brands by revenue.
+  - Какие бренды лидируют по выручке?
+plans:
+  - purpose: Rank the leading brands by total sales and show their unit volumes.
+    metrics: [revenue, items_sold, avg_item_price]
+    dimensions: [brand]
+    order_by: -revenue
+    limit: 10
+    time_range: {preset: all_time}
+  - purpose: Check whether ranking by sold units would change the leader.
+    metrics: [items_sold, revenue, avg_item_price]
+    dimensions: [brand]
+    order_by: -items_sold
+    limit: 10
+    time_range: {preset: all_time}
+analyst_report: |
+  The leading brand by revenue earned more per item than the volume leader.
+  Show both rankings with the brand names exactly as recorded, state the
+  chosen basis for the headline and flag missing labels. A brand absent
+  from the other top list may have sales outside its cutoff.

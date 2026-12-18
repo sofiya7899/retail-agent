@@ -1,0 +1,30 @@
+question: Why are buyers in one state underspending compared with another, California versus Texas?
+alternatives:
+  - Why do users in one state spend less per buyer?
+  - Почему покупатели в одном штате тратят меньше, чем в другом?
+plans:
+  - purpose: Compare spending per customer in both states before accepting the premise.
+    metrics: [spend_per_customer, customers, orders_per_customer, items_per_order, avg_item_price]
+    dimensions: [customer_state]
+    filters:
+      - {dimension: customer_state, op: in, value: [California, Texas]}
+    time_range: {preset: last_12_months}
+  - purpose: Separate purchase frequency, basket size and price contributions to the spend gap.
+    metric: spend_per_customer
+    segment_dimension: customer_state
+    segment_a: California
+    segment_b: Texas
+    period_a: {preset: last_12_months}
+    mix_dimensions: [traffic_source]
+  - purpose: Check whether the lower average price persists within acquisition channels.
+    metrics: [avg_item_price, items_per_order, spend_per_customer, customers]
+    dimensions: [customer_state, traffic_source]
+    filters:
+      - {dimension: customer_state, op: in, value: [California, Texas]}
+    time_range: {preset: last_12_months}
+analyst_report: |
+  California buyers spent less per person despite ordering more often. Lower
+  prices outweighed that frequency advantage. The price difference persisted
+  within the leading channels, so channel mix alone cannot explain the gap.
+  Check assortment before changing prices. State totals also reflect buyer
+  counts and would answer a different question.

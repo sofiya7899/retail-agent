@@ -1,0 +1,21 @@
+question: Which traffic source brings the most revenue and which channels have repeat buyers?
+alternatives:
+  - Compare customer segments by acquisition channel.
+  - Какие источники трафика приносят больше всего выручки?
+plans:
+  - purpose: Rank acquisition sources by sales and compare reach with spend per buyer.
+    metrics: [revenue, customers, spend_per_customer, repeat_customer_share]
+    dimensions: [traffic_source]
+    time_range: {preset: last_6_months}
+    order_by: -revenue
+  - purpose: Check whether revenue and repeat share differ from the prior window.
+    metrics: [revenue, repeat_customer_share, customers]
+    dimensions: [traffic_source]
+    time_range: {preset: last_6_months}
+    compare_to: previous_period
+analyst_report: |
+  Search led on revenue because of its larger buyer base. Email had a
+  higher repeat share, though its audience was smaller and that edge
+  narrowed in the latest period. The source belongs to the customer
+  record. It cannot identify the last touch on an order. Budget decisions
+  need acquisition costs and a measure of incremental sales.
