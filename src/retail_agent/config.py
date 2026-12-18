@@ -12,8 +12,8 @@ class Settings(BaseSettings):
     )
 
     gemini_api_key: SecretStr = SecretStr("")
-    gemini_model: str = "gemini-3.5-flash-lite"
-    gemini_classifier_model: str = "gemini-3.5-flash-lite"
+    gemini_model: str = "gemini-3.8-flash"
+    gemini_classifier_model: str = "gemini-3.8-flash"
     gemini_fallback_model: str = ""
     gcp_project: str = ""
     max_bytes_per_query: int = Field(1_000_000_000, gt=0)

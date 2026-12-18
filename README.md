@@ -41,24 +41,24 @@ Use `/trace` to inspect the last turn, `/sql` for its latest query and `/reports
 
 **Access and cost.** [Profiles](config/users.yaml) give `alice` Jeans, `bob` Shorts and `exec` all categories. The local user can select any profile. Use synthetic data, avoid personal information and keep `.env` and `.data/` private. Gemini and BigQuery may incur charges. The default 1 GB cap applies to each query. A single turn can run several queries.
 
-**Configuration.** Both inference and screening default to `gemini-3.5-flash-lite`. The sample configuration sets `GEMINI_FALLBACK_MODEL=gemini-3.1-flash-lite` for one retry on eligible failures, including HTTP 503 during screening. Leave it empty to retry the primary model. BigQuery uses [Application Default Credentials](https://cloud.google.com/docs/authentication/set-up-adc-local-dev-environment) separately from the Gemini key. Edit [persona.md](prompts/persona.md) to change the tone on the next turn.
+**Configuration.** Both inference and screening default to `gemini-3.8-flash`, the configuration of the [recorded live run](docs/eval_results.md). The sample configuration sets `GEMINI_FALLBACK_MODEL=gemini-3.1-flash-lite` for one retry on eligible failures, including HTTP 503 during screening. Leave it empty to retry the primary model. BigQuery uses [Application Default Credentials](https://cloud.google.com/docs/authentication/set-up-adc-local-dev-environment) separately from the Gemini key. Edit [persona.md](prompts/persona.md) to change the tone on the next turn.
 
 ## Code map
 
-Python lines by package, including comments and blank lines. The analytical core accounts for 2,284 of the 3,602 application lines.
+Python lines by package, including comments and blank lines. The analytical core accounts for 2,289 of the 3,607 application lines.
 
 | Layer | Package | Lines | Responsibility |
 | --- | --- | ---: | --- |
 | Core | [agent](src/retail_agent/agent/) | 1,269 | LangGraph routing, model calls, verification, KPI and ranking tables, confirmation |
 | Core | [semantic](src/retail_agent/semantic/) | 607 | Catalog, typed plans, date windows, access scope and SQL compilation |
-| Core | [analysis](src/retail_agent/analysis/) | 408 | Spend drivers, churn cohorts and numeric evidence |
+| Core | [analysis](src/retail_agent/analysis/) | 413 | Spend drivers, churn cohorts and numeric evidence |
 | Integration | [tools](src/retail_agent/tools/) | 330 | Analytical tools, report operations and retrieval of analyst examples |
 | Integration | [data](src/retail_agent/data/) | 185 | BigQuery execution and an offline SQLite adapter |
 | Support | [safety](src/retail_agent/safety/) | 146 | Intent classification and redaction |
 | Support | [storage](src/retail_agent/storage/) | 244 | Saved reports, deletion previews and receipts |
 | Support | [observability](src/retail_agent/observability/) | 212 | Turn logs, trace display and aggregate metrics |
 | Interface | [retail_agent](src/retail_agent/) | 201 | CLI, settings, profile loading and human input |
-| Verification | [tests](tests/) | 3,003 | Offline scenarios, fixtures and regression tests |
+| Verification | [tests](tests/) | 3,010 | Offline scenarios, fixtures and regression tests |
 | Verification | [evals](evals/) | 397 | Scenario runner and deterministic checks |
 
 ## Verification

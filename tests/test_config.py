@@ -30,4 +30,4 @@ def test_invalid_budget_is_rejected(
 
 def test_example_and_runtime_use_the_same_primary(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("GEMINI_MODEL", raising=False)
-    assert Settings(_env_file=None).gemini_model == Settings(_env_file=".env.example").gemini_model == "gemini-3.5-flash-lite"
+    assert Settings(_env_file=None).gemini_model == Settings(_env_file=".env.example").gemini_model == "gemini-3.8-flash"
